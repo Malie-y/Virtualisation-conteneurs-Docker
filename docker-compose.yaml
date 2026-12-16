@@ -1,0 +1,67 @@
+services:
+  mysql-db:
+    image: mysql:latest
+    container_name: mysql-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - virtualisation-docker
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  wordpress-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mon-wordpress:latest
+    container_name: wordpress-app
+    restart: unless-stopped
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    environment:
+      WORDPRESS_DB_HOST: ${WORDPRESS_DB_HOST}
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
+      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME}
+    volumes:
+      - wp-data:/var/www/html
+    networks:
+      - virtualisation-docker
+    mem_limit: 512m
+    memswap_limit: 512m
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: phpmyadmin-app
+    restart: unless-stopped
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: ${WORDPRESS_DB_HOST}
+      PMA_PORT: 3306
+    networks:
+      - virtualisation-docker
+
+volumes:
+  mysql-data:
+    external: true
+  wp-data:
+    external: true
+
+networks:
+  virtualisation-docker:
+    external: true
